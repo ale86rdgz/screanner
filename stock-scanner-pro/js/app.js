@@ -47,11 +47,13 @@ const App = {
       for (let i = 0; i < stocks.length; i++) {
         const stock = stocks[i];
         try {
-          const [chartData, intraday, fundamentals] = await Promise.all([
+          const [chartData, intraday, fundamentals, peHistory] = await Promise.all([
             API.fetchChartData(stock.ticker, '1d', '1y'),
             API.fetchChartData(stock.ticker, '4h', '2y'),
             API.fetchFundamentals(stock.ticker),
+            API.fetchPEHistory(stock.ticker),
           ]);
+          fundamentals.peHistory = peHistory;
           const result = this.analyzeStock(stock, chartData, intraday, fundamentals);
           results.push(result);
           if (result.score.overall > 0) successCount++;

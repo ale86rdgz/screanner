@@ -23,7 +23,7 @@ const ExplanationEngine = {
     if (f.pe > 0 && f.peBelowHistorical) {
       const pct = f.histPercentile !== undefined ? ` — más barato que el ${f.histPercentile}% de su rango histórico` : '';
       reasons.push({ type: 'positive', category: 'Valoración', text: `cotiza por debajo del P/E histórico promedio (${f.pe} vs ${f.historicalPE})${pct}` });
-    } else if (f.pe > 0) {
+    } else if (f.pe > 0 && f.historicalPE) {
       reasons.push({ type: 'neutral', category: 'Valoración', text: `P/E de ${f.pe} está cerca del promedio histórico de ${f.historicalPE}` });
     }
 

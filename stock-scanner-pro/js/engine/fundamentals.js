@@ -19,18 +19,19 @@ const FundamentalEngine = {
   },
   PE_PERCENTILES: [0.5, 0.65, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0, 3.0],
 
-  estimateHistoricalPE(pe) { return pe ? pe * 1.25 : pe * 1.3; },
+  // P/E de cierre de cada año fiscal (precio / EPS anual), filtrando valores absurdos
+  _validPE(peHistory) { return (peHistory || []).filter(x => x > 0 && x < 200); },
 
-  calcHistoricalPercentile(currentPE, sector) {
-    const sectorAvg = this.SECTOR_AVG_PE[sector] || 20;
-    const histPE = this.estimateHistoricalPE(currentPE);
-    if (!currentPE || !histPE) return 50;
-    const ratio = currentPE / histPE;
-    let below = 0;
-    for (const p of this.PE_PERCENTILES) {
-      if (ratio <= p) below++;
-    }
-    return Math.round((below / this.PE_PERCENTILES.length) * 100);
+  estimateHistoricalPE(peHistory) {
+    const h = this._validPE(peHistory);
+    return h.length >= 3 ? h.reduce((a, b) => a + b, 0) / h.length : null;
+  },
+
+  // % de años en que el P/E fue más alto que el actual
+  calcHistoricalPercentile(currentPE, peHistory) {
+    const h = this._validPE(peHistory);
+    if (!currentPE || h.length < 3) return undefined;
+    return Math.round((h.filter(x => x > currentPE).length / h.length) * 100);
   },
 
   isQualityCompany(data) {
@@ -99,10 +100,10 @@ const FundamentalEngine = {
     const sectorAvgMargin = this.SECTOR_AVG_MARGIN[sector] || 15;
 
     const pe = trailingPE || forwardPE || 20;
-    const historicalPE = this.estimateHistoricalPE(pe);
-    const peBelowHistorical = pe < historicalPE;
+    const historicalPE = this.estimateHistoricalPE(data.peHistory);
+    const peBelowHistorical = historicalPE > 0 && pe < historicalPE;
     const peBelowSector = pe < sectorAvgPE;
-    const histPercentile = this.calcHistoricalPercentile(pe, sector);
+    const histPercentile = this.calcHistoricalPercentile(pe, data.peHistory);
     const isQuality = this.isQualityCompany(data);
 
     // ===== Señal 20: Valuación relativa =====
@@ -116,7 +117,7 @@ const FundamentalEngine = {
     if (evEbitdaVal > 0) valuationChecks.push({ label: `EV/EBITDA ${evEbitdaVal.toFixed(1)}`, met: evEbitdaVal < 15 });
     if (psVal > 0) valuationChecks.push({ label: `P/S ${psVal.toFixed(1)}`, met: psVal < 3 });
     if (pegVal > 0) valuationChecks.push({ label: `PEG ${pegVal.toFixed(2)}`, met: pegVal < 1.5 });
-    if (fwdPEVal > 0) valuationChecks.push({ label: `Fwd P/E ${fwdPEVal.toFixed(1)}`, met: fwdPEVal < historicalPE });
+    if (fwdPEVal > 0 && historicalPE > 0) valuationChecks.push({ label: `Fwd P/E ${fwdPEVal.toFixed(1)}`, met: fwdPEVal < historicalPE });
     const valuationMetCount = valuationChecks.filter(c => c.met).length;
     const valuationRelativelyCheap = valuationChecks.length > 0 && (valuationMetCount >= 2 || (pe > 0 && peBelowHistorical && peBelowSector));
 
@@ -140,7 +141,7 @@ const FundamentalEngine = {
 
     return {
       pe: Math.round(pe * 100) / 100,
-      historicalPE: Math.round(historicalPE * 100) / 100,
+      historicalPE: historicalPE ? Math.round(historicalPE * 100) / 100 : null,
       peBelowHistorical,
       sectorAvgPE,
       peBelowSector,

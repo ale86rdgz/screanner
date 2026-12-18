@@ -120,6 +120,31 @@ const API = {
     return base;
   },
 
+  // P/E histórico real: precio al cierre de cada año fiscal / EPS diluido anual (últimos ~5 años)
+  async fetchPEHistory(ticker) {
+    try {
+      const now = Math.floor(Date.now() / 1000), from = now - 6 * 365 * 86400;
+      const ts = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${ticker}?type=annualDilutedEPS&period1=${from}&period2=${now}`;
+      const [eps, chart] = await Promise.all([
+        this.fetchLocal(`/api/yahoo?url=${encodeURIComponent(ts)}`),
+        this.fetchLocal(`/api/chart?ticker=${ticker}&range=5y&interval=1mo`),
+      ]);
+      const rows = (eps.timeseries.result[0].annualDilutedEPS || []).filter(r => r && r.reportedValue);
+      const c = chart.chart.result[0];
+      const closes = c.indicators.quote[0].close;
+      return rows.map(r => {
+        const t = new Date(r.asOfDate).getTime() / 1000;
+        let i = -1;
+        c.timestamp.forEach((x, k) => { if (x <= t) i = k; });
+        const price = i >= 0 ? closes[i] : null, e = r.reportedValue.raw;
+        return price && e > 0 ? price / e : null;
+      }).filter(Boolean);
+    } catch (err) {
+      this.log(`PE history ${ticker}: ${err.message}`);
+      return [];
+    }
+  },
+
   async scanStock(ticker, interval = '1d', range = '1y') {
     const [chartData, fundamentals] = await Promise.all([
       this.fetchChartData(ticker, interval, range),

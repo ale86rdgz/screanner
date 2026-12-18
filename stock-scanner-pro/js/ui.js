@@ -394,7 +394,7 @@ const UI = {
     const items = [];
 
     items.push({ label: 'P/E Actual', value: f.pe.toFixed(2) });
-    items.push({ label: 'P/E Histórico (est.)', value: f.historicalPE.toFixed(2) });
+    items.push({ label: 'P/E Histórico (est.)', value: f.historicalPE != null ? f.historicalPE.toFixed(2) : 'N/A' });
     items.push({ label: 'Bajo Histórico', value: f.peBelowHistorical ? 'Sí' : 'No' });
     items.push({ label: 'P/E Prom. Sector', value: f.sectorAvgPE.toFixed(1) });
     items.push({ label: 'Bajo Sector', value: f.peBelowSector ? 'Sí' : 'No' });
